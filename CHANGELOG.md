@@ -4,6 +4,17 @@ Plain-language notes for each push to this repository. Newest first.
 
 ---
 
+## 2026-09-09 — README and this update log
+
+**Commit:** `47275fa`
+
+What this push changed, in everyday words:
+
+- Wrote a full **README** for the repo: what the arcade is, how to play Block Drop, controls, diagonal-clear rules, sign-in, and how to add a new cabinet.
+- Added this **update log**. Each future push should get a short, simple entry at the top.
+
+---
+
 ## 2026-09-09 — Controller badge, 16×16 well, diagonal clears
 
 **Commit:** `83916cd`
