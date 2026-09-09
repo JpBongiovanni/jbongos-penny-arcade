@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
 import {
-  PIECE_COLORS,
-  PIECE_INDEX,
   SHAPES,
   SIZE,
+  cellValue,
+  colorOf,
+  filledDiags,
+  isDownLocked,
+  isRightLocked,
   shuffleBag,
   spawnPos,
   type Axis,
@@ -54,18 +57,57 @@ export function AttractWell({ live }: { live: boolean }) {
     };
     spawn();
 
-    const compact = () => {
+    const compactDown = () => {
       for (let x = 0; x < SIZE; x += 1) {
-        const packed: number[] = [];
-        for (let y = 0; y < SIZE; y += 1) if (board[y]![x]) packed.push(board[y]![x]!);
-        const pad = SIZE - packed.length;
-        for (let y = 0; y < SIZE; y += 1) board[y]![x] = y < pad ? 0 : packed[y - pad]!;
+        let write = SIZE - 1;
+        for (let y = SIZE - 1; y >= 0; y -= 1) {
+          const v = board[y]![x]!;
+          if (isRightLocked(v)) {
+            write = y - 1;
+            continue;
+          }
+          if (isDownLocked(v)) {
+            if (write < 0) continue;
+            if (y !== write) {
+              board[write]![x] = v;
+              board[y]![x] = 0;
+            }
+            write -= 1;
+          }
+        }
       }
+    };
+
+    const compactRight = () => {
       for (let y = 0; y < SIZE; y += 1) {
-        const packed: number[] = [];
-        for (let x = 0; x < SIZE; x += 1) if (board[y]![x]) packed.push(board[y]![x]!);
-        const pad = SIZE - packed.length;
-        for (let x = 0; x < SIZE; x += 1) board[y]![x] = x < pad ? 0 : packed[x - pad]!;
+        let write = SIZE - 1;
+        for (let x = SIZE - 1; x >= 0; x -= 1) {
+          const v = board[y]![x]!;
+          if (isDownLocked(v)) {
+            write = x - 1;
+            continue;
+          }
+          if (isRightLocked(v)) {
+            if (write < 0) continue;
+            if (x !== write) {
+              board[y]![write] = v;
+              board[y]![x] = 0;
+            }
+            write -= 1;
+          }
+        }
+      }
+    };
+
+    const resolve = () => {
+      for (let n = 0; n < SIZE; n += 1) {
+        const hits = filledDiags(board);
+        if (!hits.length) break;
+        for (const hit of hits) {
+          for (const [x, y] of hit.cells) board[y]![x] = 0;
+        }
+        compactDown();
+        compactRight();
       }
     };
 
@@ -94,14 +136,14 @@ export function AttractWell({ live }: { live: boolean }) {
       for (let y = 0; y < SIZE; y += 1) {
         for (let x = 0; x < SIZE; x += 1) {
           const v = board[y]![x]!;
-          if (v) paint(x, y, PIECE_COLORS[v] ?? "#888");
+          if (v) paint(x, y, colorOf(v));
         }
       }
       ctx.strokeStyle = "rgba(196,92,74,0.7)";
       ctx.lineWidth = Math.max(1, cell * 0.08);
       ctx.strokeRect(ox + cell * 0.12, oy + cell * 0.12, cell * 0.76, cell * 0.76);
       if (piece && live) {
-        const color = PIECE_COLORS[PIECE_INDEX[piece.type]] ?? "#888";
+        const color = colorOf(cellValue(piece.type, piece.axis));
         for (const [cx, cy] of cells(piece.type)) {
           paint(piece.x + cx, piece.y + cy, color);
         }
@@ -124,19 +166,9 @@ export function AttractWell({ live }: { live: boolean }) {
             for (const [cx, cy] of cells(piece.type)) {
               const y = piece.y + cy;
               const x = piece.x + cx;
-              if (y >= 0 && y < SIZE && x >= 0 && x < SIZE) board[y]![x] = PIECE_INDEX[piece.type];
+              if (y >= 0 && y < SIZE && x >= 0 && x < SIZE) board[y]![x] = cellValue(piece.type, piece.axis);
             }
-            for (let y = SIZE - 1; y >= 0; y -= 1) {
-              if (board[y]!.every((c) => c > 0)) {
-                for (let x = 0; x < SIZE; x += 1) board[y]![x] = 0;
-              }
-            }
-            for (let x = 0; x < SIZE; x += 1) {
-              let full = true;
-              for (let y = 0; y < SIZE; y += 1) if (!board[y]![x]) full = false;
-              if (full) for (let y = 0; y < SIZE; y += 1) board[y]![x] = 0;
-            }
-            compact();
+            resolve();
             if (board[0]![0]) {
               for (let y = 0; y < SIZE; y += 1) board[y] = Array<number>(SIZE).fill(0);
             }

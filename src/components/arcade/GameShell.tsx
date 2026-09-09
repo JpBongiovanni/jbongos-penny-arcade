@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { tabsFor } from "@/arcade/registry";
 import { getSettings, setLastMode } from "@/arcade/settings";
 import type { GameDef } from "@/arcade/types";
-import { ArcadeAuth } from "@/components/arcade/ArcadeAuth";
+import { ArcadeBar } from "@/components/arcade/ArcadeBar";
 import { GameAdmin } from "@/components/arcade/GameAdmin";
 import { GameModes } from "@/components/arcade/GameModes";
 import { GamePlay } from "@/components/arcade/GamePlay";
@@ -28,21 +28,23 @@ export function GameShell({ game }: { game: GameDef }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <ArcadeBar
+        compact
+        leading={
+          <Link
+            to="/"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="Back to floor"
+          >
+            <ArrowLeft className="size-4" />
+          </Link>
+        }
+      />
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link
-              to="/"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Back to floor"
-            >
-              <ArrowLeft className="size-4" />
-            </Link>
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-[10px] uppercase tracking-[0.24em] text-subtle">{game.yearLabel}</p>
-              <h1 className="font-display truncate text-2xl uppercase tracking-[0.08em]">{game.title}</h1>
-            </div>
-            <ArcadeAuth compact />
+          <div className="min-w-0">
+            <p className="font-display text-[10px] uppercase tracking-[0.24em] text-subtle">{game.yearLabel}</p>
+            <h1 className="font-display truncate text-2xl uppercase tracking-[0.08em]">{game.title}</h1>
           </div>
           <nav aria-label="Cabinet" className="-mx-1 flex gap-1 overflow-x-auto">
             {tabs.map((item) => (

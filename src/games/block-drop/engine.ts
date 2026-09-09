@@ -1,13 +1,17 @@
 import type { ActionState, InputService } from "@/arcade/input";
 import type { GameHud, GamePhase, ScoreDraft } from "@/arcade/types";
 import {
-  PIECE_INDEX,
   SIZE,
+  cellValue,
   cellsOf,
+  filledDiags,
+  isDownLocked,
+  isRightLocked,
   kicksFor,
   shuffleBag,
   spawnPos,
   type Axis,
+  type DiagHit,
   type PieceId,
 } from "./pieces";
 
@@ -30,7 +34,7 @@ type Active = {
 };
 
 const LINE_SCORE = [0, 100, 300, 500, 800];
-const LOCK_DELAY = 0.5;
+const LOCK_DELAY = 0.28;
 const LOCK_RESETS = 15;
 const CLEAR_TIME = 0.22;
 const STEP = 1 / 60;
@@ -66,8 +70,7 @@ export class BlockDropEngine {
   message = "";
   timeMs = 0;
   modeId = "marathon";
-  clearingRows: number[] = [];
-  clearingCols: number[] = [];
+  clearingCells: Array<[number, number]> = [];
   particles: Particle[] = [];
   trauma = 0;
   flash = 0;
@@ -86,6 +89,10 @@ export class BlockDropEngine {
   private freeze = 0;
   private ended = false;
   private reducedMotion = false;
+  private bufRotateCw = 0;
+  private bufRotateCcw = 0;
+  private bufHard = 0;
+  private bufHold = 0;
 
   constructor(
     private input: InputService,
@@ -115,8 +122,7 @@ export class BlockDropEngine {
     this.phase = "playing";
     this.message = "";
     this.timeMs = 0;
-    this.clearingRows = [];
-    this.clearingCols = [];
+    this.clearingCells = [];
     this.particles = [];
     this.trauma = 0;
     this.flash = 0;
@@ -131,6 +137,10 @@ export class BlockDropEngine {
     this.arrAcc = 0;
     this.freeze = 0;
     this.ended = false;
+    this.bufRotateCw = 0;
+    this.bufRotateCcw = 0;
+    this.bufHard = 0;
+    this.bufHold = 0;
     this.spawn();
     this.emitHud();
   }
@@ -144,12 +154,31 @@ export class BlockDropEngine {
 
   resume() {
     if (this.phase !== "paused") return;
-    this.phase = this.clearingRows.length || this.clearingCols.length ? "clearing" : "playing";
+    this.phase = this.clearingCells.length ? "clearing" : "playing";
     this.emitHud();
   }
 
   isPaused() {
     return this.phase === "paused";
+  }
+
+  controlAxis(): Axis {
+    return this.active?.axis ?? this.incoming;
+  }
+
+  debugState() {
+    const p = this.active;
+    return {
+      size: SIZE,
+      axis: this.controlAxis(),
+      x: p?.x ?? null,
+      y: p?.y ?? null,
+      type: p?.type ?? null,
+      rot: p?.rot ?? null,
+      phase: this.phase,
+      ghostX: this.ghostX,
+      ghostY: this.ghostY,
+    };
   }
 
   getHud(): GameHud {
@@ -174,8 +203,7 @@ export class BlockDropEngine {
       active: this.active,
       ghostX: this.ghostX,
       ghostY: this.ghostY,
-      clearingRows: this.clearingRows,
-      clearingCols: this.clearingCols,
+      clearingCells: this.clearingCells,
       particles: this.particles,
       trauma: this.trauma,
       flash: this.flash,
@@ -189,7 +217,7 @@ export class BlockDropEngine {
     this.updateParticles(cap);
 
     if (this.phase === "ready") {
-      if (actions.pressed.confirm || actions.pressed.hardDrop || actions.pressed.rotateCw) {
+      if (actions.pressed.confirm || actions.pressed.hardDrop || actions.pressed.rotateCw || actions.pressed.rotateCcw) {
         this.start(this.modeId);
       }
       return;
@@ -222,17 +250,40 @@ export class BlockDropEngine {
 
     if (this.phase !== "playing" || !this.active) return;
 
+    const now = this.timeMs;
+    if (actions.pressed.rotateCw) this.bufRotateCw = now + this.input.bufferMs;
+    if (actions.pressed.rotateCcw) this.bufRotateCcw = now + this.input.bufferMs;
+    if (actions.pressed.hardDrop) this.bufHard = now + this.input.bufferMs;
+    if (actions.pressed.hold) this.bufHold = now + this.input.bufferMs;
+
     this.handleShift(actions, cap);
-    if (actions.pressed.rotateCw) this.rotate(1);
-    if (actions.pressed.rotateCcw) this.rotate(-1);
-    if (actions.pressed.hold) this.doHold();
-    if (actions.pressed.hardDrop) this.hardDrop();
+    if (this.bufRotateCw > now) {
+      this.rotate(1);
+      this.bufRotateCw = 0;
+    }
+    if (this.bufRotateCcw > now) {
+      this.rotate(-1);
+      this.bufRotateCcw = 0;
+    }
+    if (this.bufHold > now) {
+      this.doHold();
+      this.bufHold = 0;
+    }
+    if (this.bufHard > now) {
+      this.hardDrop();
+      this.bufHard = 0;
+    }
+
+    if (!this.active || this.phase !== "playing") {
+      this.refreshGhost();
+      this.emitHud();
+      return;
+    }
 
     const grounded = this.grounded();
-    const interval = actions.held.softDrop
-      ? Math.min(0.05, fallInterval(this.level, this.modeId) / 18)
-      : fallInterval(this.level, this.modeId);
+    const interval = actions.held.softDrop ? STEP : fallInterval(this.level, this.modeId);
     const [gdx, gdy] = gravity(this.active.axis);
+    const fallSfx = this.active.axis === "down" ? "fall-down" : "fall-right";
 
     if (!grounded) {
       this.fallAcc += cap;
@@ -240,6 +291,7 @@ export class BlockDropEngine {
       while (this.fallAcc >= interval) {
         this.fallAcc -= interval;
         if (!this.tryMove(gdx, gdy)) break;
+        this.sfx(fallSfx);
         if (actions.held.softDrop) this.score += 1;
       }
     } else {
@@ -260,9 +312,9 @@ export class BlockDropEngine {
       this.arrAcc = 0;
       return;
     }
-    const strafe = (d: number) => {
+    const strafe = (d: number, quiet = false) => {
       const axis = this.active?.axis ?? "down";
-      return axis === "down" ? this.tryMove(d, 0) : this.tryMove(0, d);
+      return axis === "down" ? this.tryMove(d, 0, quiet) : this.tryMove(0, d, quiet);
     };
     if (actions.pressed.left || actions.pressed.right) {
       strafe(dir);
@@ -279,10 +331,16 @@ export class BlockDropEngine {
     }
     this.dasAcc += dt * 1000;
     if (this.dasAcc < this.input.dasMs) return;
+    if (this.input.arrMs <= 0) {
+      while (strafe(dir, true)) {
+        /* ARR 0: ride the wall in one tick */
+      }
+      return;
+    }
     this.arrAcc += dt * 1000;
     while (this.arrAcc >= this.input.arrMs) {
       this.arrAcc -= this.input.arrMs;
-      if (!strafe(dir)) break;
+      if (!strafe(dir, true)) break;
     }
   }
 
@@ -333,19 +391,19 @@ export class BlockDropEngine {
     let dist = 0;
     while (this.tryMove(gdx, gdy)) dist += 1;
     this.score += dist * 2;
-    this.sfx("drop");
+    this.sfx(this.active.axis === "down" ? "drop-down" : "drop-right");
     this.trauma = Math.min(1, this.trauma + 0.18);
     this.lock(true);
   }
 
-  private tryMove(dx: number, dy: number) {
+  private tryMove(dx: number, dy: number, quiet = false) {
     const p = this.active;
     if (!p) return false;
     if (!this.fits(p.type, p.x + dx, p.y + dy, p.rot)) return false;
     p.x += dx;
     p.y += dy;
     const along = (dx !== 0 && p.axis === "right") || (dy !== 0 && p.axis === "down");
-    if (!along) this.sfx("move");
+    if (!along && !quiet) this.sfx("move");
     this.onMoved(along);
     return true;
   }
@@ -376,7 +434,7 @@ export class BlockDropEngine {
       const x = p.x + cx;
       const y = p.y + cy;
       if (y >= 0 && y < SIZE && x >= 0 && x < SIZE) {
-        this.board[y]![x] = PIECE_INDEX[p.type];
+        this.board[y]![x] = cellValue(p.type, p.axis);
       }
     }
     this.active = null;
@@ -385,8 +443,8 @@ export class BlockDropEngine {
     this.lockResets = 0;
     this.fallAcc = 0;
     if (!hard) this.sfx("lock");
-    const { rows, cols } = this.fullLines();
-    if (rows.length || cols.length) this.beginClear(rows, cols);
+    const hits = filledDiags(this.board);
+    if (hits.length) this.beginClear(hits);
     else {
       this.combo = -1;
       if (this.cornerFilled()) this.cornerOut();
@@ -394,31 +452,21 @@ export class BlockDropEngine {
     }
   }
 
-  private fullLines() {
-    const rows: number[] = [];
-    const cols: number[] = [];
-    for (let y = 0; y < SIZE; y += 1) {
-      if (this.board[y]!.every((c) => c > 0)) rows.push(y);
-    }
-    for (let x = 0; x < SIZE; x += 1) {
-      let full = true;
-      for (let y = 0; y < SIZE; y += 1) {
-        if (!this.board[y]![x]) {
-          full = false;
-          break;
-        }
+  private beginClear(hits: DiagHit[]) {
+    const seen = new Set<string>();
+    const cells: Array<[number, number]> = [];
+    for (const hit of hits) {
+      for (const [x, y] of hit.cells) {
+        const key = `${x},${y}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        cells.push([x, y]);
       }
-      if (full) cols.push(x);
     }
-    return { rows, cols };
-  }
-
-  private beginClear(rows: number[], cols: number[]) {
-    this.clearingRows = rows;
-    this.clearingCols = cols;
+    this.clearingCells = cells;
     this.phase = "clearing";
     this.clearAcc = 0;
-    const n = rows.length + cols.length;
+    const n = hits.length;
     this.freeze = this.reducedMotion ? 0 : 0.05 * n;
     const base = (LINE_SCORE[Math.min(n, 4)] ?? 800) * this.level;
     const b2b = n >= 4 && this.b2b;
@@ -431,11 +479,11 @@ export class BlockDropEngine {
     this.sfx(n >= 4 ? "tetris" : "line");
     this.trauma = Math.min(1, this.trauma + (n >= 4 ? 0.55 : 0.22 + n * 0.08));
     this.flash = n >= 4 ? 0.5 : 0.22;
-    this.burst(rows, cols);
-    const cross = rows.length > 0 && cols.length > 0;
+    this.burst(cells);
+    const both = hits.some((h) => h.kind === "main") && hits.some((h) => h.kind === "anti");
     this.message = n >= 4
       ? (b2b ? "Back-to-back well" : "Well clear")
-      : cross
+      : both
         ? "Cross"
         : n === 3
           ? "Triple"
@@ -443,7 +491,7 @@ export class BlockDropEngine {
             ? "Double"
             : this.combo > 0
               ? `Combo ${this.combo}`
-              : "Line";
+              : "Slash";
     this.emitHud();
   }
 
@@ -452,9 +500,9 @@ export class BlockDropEngine {
     if (this.clearAcc < CLEAR_TIME) return;
     this.finishClear();
     if (this.phase === "won" || this.phase === "over") return;
-    const again = this.fullLines();
-    if (again.rows.length || again.cols.length) {
-      this.beginClear(again.rows, again.cols);
+    const again = filledDiags(this.board);
+    if (again.length) {
+      this.beginClear(again);
       return;
     }
     if (this.modeId === "sprint" && this.lines >= 40) {
@@ -470,71 +518,76 @@ export class BlockDropEngine {
   }
 
   private finishClear() {
-    if (!this.clearingRows.length && !this.clearingCols.length) return;
-    const dropR = new Set(this.clearingRows);
-    const dropC = new Set(this.clearingCols);
-    for (let y = 0; y < SIZE; y += 1) {
-      for (let x = 0; x < SIZE; x += 1) {
-        if (dropR.has(y) || dropC.has(x)) this.board[y]![x] = 0;
-      }
+    if (!this.clearingCells.length) return;
+    for (const [x, y] of this.clearingCells) {
+      if (this.board[y]) this.board[y]![x] = 0;
     }
     this.settle();
-    this.clearingRows = [];
-    this.clearingCols = [];
+    this.clearingCells = [];
     this.clearAcc = 0;
   }
 
   private settle() {
     for (let i = 0; i < SIZE * 2; i += 1) {
-      const down = this.compactDown();
-      const right = this.compactRight();
+      const down = this.compactDownPieces();
+      const right = this.compactRightPieces();
       if (!down && !right) break;
     }
   }
 
-  private compactDown() {
+  /** Top-entry (saturated) blocks fall down, sliding around left-entry pieces. */
+  private compactDownPieces() {
     let moved = false;
     for (let x = 0; x < SIZE; x += 1) {
-      const packed: number[] = [];
-      for (let y = 0; y < SIZE; y += 1) {
+      let write = SIZE - 1;
+      for (let y = SIZE - 1; y >= 0; y -= 1) {
         const v = this.board[y]![x]!;
-        if (v) packed.push(v);
-      }
-      const pad = SIZE - packed.length;
-      for (let y = 0; y < SIZE; y += 1) {
-        const v = y < pad ? 0 : packed[y - pad]!;
-        if (this.board[y]![x] !== v) moved = true;
-        this.board[y]![x] = v;
+        if (isRightLocked(v)) {
+          write = y - 1;
+          continue;
+        }
+        if (isDownLocked(v)) {
+          if (write < 0) continue;
+          if (y !== write) {
+            this.board[write]![x] = v;
+            this.board[y]![x] = 0;
+            moved = true;
+          }
+          write -= 1;
+        }
       }
     }
     return moved;
   }
 
-  private compactRight() {
+  /** Left-entry (pastel) blocks slide right, sliding around top-entry pieces. */
+  private compactRightPieces() {
     let moved = false;
     for (let y = 0; y < SIZE; y += 1) {
-      const packed: number[] = [];
-      for (let x = 0; x < SIZE; x += 1) {
+      let write = SIZE - 1;
+      for (let x = SIZE - 1; x >= 0; x -= 1) {
         const v = this.board[y]![x]!;
-        if (v) packed.push(v);
-      }
-      const pad = SIZE - packed.length;
-      for (let x = 0; x < SIZE; x += 1) {
-        const v = x < pad ? 0 : packed[x - pad]!;
-        if (this.board[y]![x] !== v) moved = true;
-        this.board[y]![x] = v;
+        if (isDownLocked(v)) {
+          write = x - 1;
+          continue;
+        }
+        if (isRightLocked(v)) {
+          if (write < 0) continue;
+          if (x !== write) {
+            this.board[y]![write] = v;
+            this.board[y]![x] = 0;
+            moved = true;
+          }
+          write -= 1;
+        }
       }
     }
     return moved;
   }
 
-  private burst(rows: number[], cols: number[]) {
+  private burst(cells: Array<[number, number]>) {
     if (this.reducedMotion) return;
-    const seen = new Set<string>();
-    const add = (x: number, y: number) => {
-      const key = `${x},${y}`;
-      if (seen.has(key)) return;
-      seen.add(key);
+    for (const [x, y] of cells) {
       const color = this.board[y]![x] ?? 1;
       this.particles.push({
         x: x + 0.5,
@@ -545,12 +598,6 @@ export class BlockDropEngine {
         max: 0.7,
         color,
       });
-    };
-    for (const y of rows) {
-      for (let x = 0; x < SIZE; x += 1) add(x, y);
-    }
-    for (const x of cols) {
-      for (let y = 0; y < SIZE; y += 1) add(x, y);
     }
   }
 
@@ -583,6 +630,7 @@ export class BlockDropEngine {
       this.cornerOut();
       return;
     }
+    this.sfx(axis === "down" ? "spawn-down" : "spawn-right");
     this.refreshGhost();
     this.emitHud();
   }

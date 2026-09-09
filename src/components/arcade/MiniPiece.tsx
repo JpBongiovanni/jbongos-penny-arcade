@@ -1,18 +1,23 @@
-import { PIECE_COLORS, PIECE_INDEX, SHAPES, type PieceId } from "@/games/block-drop/pieces";
+import { PIECE_INDEX, SHAPES, colorOf, type PieceId } from "@/games/block-drop/pieces";
 import { cn } from "@/lib/utils";
 
 export function MiniPiece({
   type,
   dim,
+  pastel,
   className,
 }: {
   type: string | null;
   dim?: boolean;
+  pastel?: boolean;
   className?: string;
 }) {
   const cells = type && type in SHAPES ? SHAPES[type as PieceId][0]! : [];
   const occupied = new Set(cells.map(([x, y]) => `${x},${y}`));
-  const fill = type && type in PIECE_INDEX ? PIECE_COLORS[PIECE_INDEX[type as PieceId]] : undefined;
+  const fill =
+    type && type in PIECE_INDEX
+      ? colorOf(PIECE_INDEX[type as PieceId], pastel ? "right" : "down")
+      : undefined;
   return (
     <div className={cn("grid grid-cols-4 grid-rows-4 gap-px", dim && "opacity-40", className)}>
       {Array.from({ length: 16 }, (_, i) => {

@@ -11,6 +11,7 @@ import type { GameDef, GameHandle, GameHud, ScoreDraft } from "@/arcade/types";
 import { useArcadePlayer } from "@/components/arcade/PlayerProvider";
 import { Button } from "@/components/ui/button";
 import { MiniPiece } from "@/components/arcade/MiniPiece";
+import { PadStatus } from "@/components/arcade/PadStatus";
 import { TouchPad } from "@/components/arcade/TouchPad";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +77,7 @@ export function GamePlay({
     let handle: GameHandle | null = null;
     input.attach(root);
     audio.unlock();
+    root.focus({ preventScroll: true });
 
     const onHud = (next: GameHud) => {
       const prev = hudRef.current;
@@ -178,17 +180,22 @@ export function GamePlay({
     hud.phase === "ready" || hud.phase === "paused" || hud.phase === "over" || hud.phase === "won";
 
   return (
-    <div ref={shellRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
+    <div
+      ref={shellRef}
+      tabIndex={-1}
+      className="flex min-h-0 flex-1 flex-col outline-none"
+      onPointerDown={() => shellRef.current?.focus()}
+    >
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:items-stretch">
         <aside className="hidden w-32 shrink-0 flex-col gap-3 lg:flex">
           <Stat label="Hold">
-            <MiniPiece type={hud.hold} dim={hud.holdLocked} />
+            <MiniPiece type={hud.hold} dim={hud.holdLocked} pastel={hud.incoming === "right"} />
           </Stat>
           <Stat label="Mode">
             <p className="text-sm text-foreground">{mode?.title ?? modeId}</p>
           </Stat>
           <Stat label="Entry">
-            <p className="text-sm text-foreground">{hud.incoming === "right" ? "From left" : "From top"}</p>
+            <p className="text-sm text-foreground">{hud.incoming === "right" ? "From left · pastel" : "From top"}</p>
           </Stat>
         </aside>
 
@@ -222,7 +229,7 @@ export function GamePlay({
                 </h2>
                 <p className="max-w-xs text-sm text-muted">
                   {hud.phase === "ready"
-                    ? `${mode?.title ?? "Marathon"}. ${mode?.blurb ?? ""} Pieces alternate from the top and the left. Clear a full row or a full column. Don't fill the marked corner.`
+                    ? `${mode?.title ?? "Marathon"}. ${mode?.blurb ?? ""} Pieces alternate from the top and the left. Fill a diagonal all the way — no gaps — to clear it. After a clear, top-entry blocks fall down, then left-entry blocks slide right. Don't fill the marked corner.`
                     : hud.message || (hud.phase === "paused" ? "Cabinet paused." : "")}
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
@@ -245,7 +252,7 @@ export function GamePlay({
 
         <aside className="flex shrink-0 flex-row gap-3 overflow-x-auto lg:w-36 lg:flex-col">
           <Stat label="Entry" className="lg:hidden">
-            <p className="text-sm text-foreground">{hud.incoming === "right" ? "From left" : "From top"}</p>
+            <p className="text-sm text-foreground">{hud.incoming === "right" ? "From left · pastel" : "From top"}</p>
           </Stat>
           <Stat label="Score">
             <p className="font-display text-2xl tabular-nums tracking-wide">{hud.score.toLocaleString()}</p>
@@ -261,7 +268,11 @@ export function GamePlay({
           <Stat label="Next" className="hidden sm:flex">
             <div className="flex flex-row gap-2 lg:flex-col">
               {hud.next.slice(0, 3).map((id, i) => (
-                <MiniPiece key={`${id}-${i}`} type={id} />
+                <MiniPiece
+                  key={`${id}-${i}`}
+                  type={id}
+                  pastel={hud.incoming === "down" ? i % 2 === 0 : i % 2 === 1}
+                />
               ))}
             </div>
           </Stat>
@@ -269,9 +280,14 @@ export function GamePlay({
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-3">
-        <p className="hidden text-xs text-subtle sm:block">
-          Move A/D (strafe) · Drop S / Space toward the wall · Rotate Z/X · Hold C · Pause Esc
-        </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <PadStatus compact />
+          <p className="hidden text-xs text-subtle sm:block">
+            {hud.incoming === "right"
+              ? "↑↓ move · Space slam · D rotate left · F rotate right · C hold · Esc pause"
+              : "←→ move · Space slam · D rotate left · F rotate right · C hold · Esc pause"}
+          </p>
+        </div>
         <div className="ml-auto flex gap-2">
           <Button variant="ghost" size="icon" onClick={toggleMute} aria-label={muted ? "Unmute" : "Mute"} onMouseDown={(e) => e.preventDefault()}>
             {muted ? <VolumeX /> : <Volume2 />}

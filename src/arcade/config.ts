@@ -14,8 +14,10 @@ export const FLAGS = {
 export const SCORE_LIMIT = 20;
 
 export const INPUT_DEFAULTS = {
+  /** Pause after the first cell so a tap is exactly one space. */
   dasMs: 160,
-  arrMs: 33,
-  bufferMs: 120,
+  /** Slow auto-shift while held — about three frames per cell. */
+  arrMs: 50,
+  bufferMs: 140,
   stickDeadzone: 0.18,
 } as const;

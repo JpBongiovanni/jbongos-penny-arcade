@@ -78,15 +78,31 @@ export function TouchPad({
       <PadBtn input={input} action="rotateCw" label="Rotate right">
         <RotateCw className="size-4" />
       </PadBtn>
-      <PadBtn input={input} action="left" label={fromLeft ? "Strafe up" : "Left"}>
-        {fromLeft ? <ArrowUp className="size-4" /> : <ArrowLeft className="size-4" />}
-      </PadBtn>
-      <PadBtn input={input} action="softDrop" label="Soft drop">
-        {fromLeft ? <ArrowRight className="size-4" /> : <ArrowDown className="size-4" />}
-      </PadBtn>
-      <PadBtn input={input} action="right" label={fromLeft ? "Strafe down" : "Right"}>
-        {fromLeft ? <ArrowDown className="size-4" /> : <ArrowRight className="size-4" />}
-      </PadBtn>
+      {fromLeft ? (
+        <>
+          <PadBtn input={input} action="left" label="Move up">
+            <ArrowUp className="size-4" />
+          </PadBtn>
+          <PadBtn input={input} action="rotateCw" label="Rotate">
+            <RotateCw className="size-4" />
+          </PadBtn>
+          <PadBtn input={input} action="right" label="Move down">
+            <ArrowDown className="size-4" />
+          </PadBtn>
+        </>
+      ) : (
+        <>
+          <PadBtn input={input} action="left" label="Left">
+            <ArrowLeft className="size-4" />
+          </PadBtn>
+          <PadBtn input={input} action="rotateCw" label="Rotate">
+            <RotateCw className="size-4" />
+          </PadBtn>
+          <PadBtn input={input} action="right" label="Right">
+            <ArrowRight className="size-4" />
+          </PadBtn>
+        </>
+      )}
       <PadBtn input={input} action="hardDrop" label="Hard drop" className="col-span-3">
         {fromLeft ? <ChevronsRight className="size-4" /> : <ChevronsDown className="size-4" />}
       </PadBtn>

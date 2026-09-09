@@ -15,7 +15,7 @@ export const GAMES: GameDef[] = [
   {
     id: "block-drop",
     title: "Block Drop",
-    tagline: "Two walls. Rows and columns. Don't fill the corner.",
+    tagline: "Two walls. Diagonal slashes. Don't fill the corner.",
     status: "live",
     yearLabel: "Cabinet 01",
     cabinetAccent: "#7ec8c4",
@@ -28,7 +28,7 @@ export const GAMES: GameDef[] = [
       {
         id: "sprint",
         title: "Sprint 40",
-        blurb: "Clear forty lines — full rows or full columns. Clock is the score.",
+        blurb: "Clear forty diagonals. Clock is the score.",
       },
       {
         id: "zen",

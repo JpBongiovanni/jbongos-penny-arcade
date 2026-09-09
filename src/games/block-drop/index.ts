@@ -1,19 +1,20 @@
 import type { GameHandle, GameMount } from "@/arcade/types";
 import { getSettings } from "@/arcade/settings";
-import { BlockDropEngine, TICK } from "./engine";
+import { BlockDropEngine } from "./engine";
 import { BlockDropView } from "./view";
 
-const NO_EDGE = {
-  left: false,
-  right: false,
-  softDrop: false,
-  hardDrop: false,
-  rotateCw: false,
-  rotateCcw: false,
-  hold: false,
-  pause: false,
-  confirm: false,
+type BlockDropProbe = {
+  getPos: () => ReturnType<BlockDropEngine["debugState"]>;
+  setKeys: (codes: string[]) => void;
+  getAxis: () => "down" | "right";
 };
+
+declare global {
+  interface Window {
+    __blockDropTest?: BlockDropProbe;
+    __controlsTest?: { setKeys: (codes: string[]) => void };
+  }
+}
 
 export const mount: GameMount = (_root, ctx) => {
   const view = new BlockDropView(ctx.canvas);
@@ -27,21 +28,23 @@ export const mount: GameMount = (_root, ctx) => {
 
   let raf = 0;
   let last = performance.now();
-  let acc = 0;
   let running = true;
+
+  const probe: BlockDropProbe = {
+    getPos: () => engine.debugState(),
+    setKeys: (codes) => ctx.input.injectKeys(codes),
+    getAxis: () => engine.controlAxis(),
+  };
+  window.__blockDropTest = probe;
+  window.__controlsTest = { setKeys: probe.setKeys };
 
   const loop = (now: number) => {
     if (!running) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    ctx.input.setPlayAxis(engine.controlAxis());
     const actions = ctx.input.poll();
-    acc += dt;
-    let first = true;
-    while (acc >= TICK) {
-      engine.step(TICK, first ? actions : { held: actions.held, pressed: NO_EDGE, released: NO_EDGE });
-      first = false;
-      acc -= TICK;
-    }
+    engine.step(dt, actions);
     view.draw(engine, getSettings().shake);
     raf = requestAnimationFrame(loop);
   };
@@ -64,6 +67,8 @@ export const mount: GameMount = (_root, ctx) => {
       cancelAnimationFrame(raf);
       ro.disconnect();
       ctx.audio.stopBgm();
+      if (window.__blockDropTest === probe) delete window.__blockDropTest;
+      if (window.__controlsTest?.setKeys === probe.setKeys) delete window.__controlsTest;
     },
     isPaused: () => engine.isPaused(),
     getHud: () => engine.getHud(),

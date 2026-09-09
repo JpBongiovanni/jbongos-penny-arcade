@@ -1,11 +1,20 @@
-export const SIZE = 12;
+export const SIZE = 16;
 export const COLS = SIZE;
 export const ROWS = SIZE;
 export const HIDDEN = 0;
 export const VISIBLE = SIZE;
+/** Short corner diagonals do not clear — a line must be at least this long. */
+export const MIN_DIAG = 8;
 
 export type PieceId = "I" | "O" | "T" | "S" | "Z" | "J" | "L";
 export type Axis = "down" | "right";
+export type DiagKind = "main" | "anti";
+
+export type DiagHit = {
+  kind: DiagKind;
+  key: number;
+  cells: Array<[number, number]>;
+};
 
 export const PIECE_IDS: PieceId[] = ["I", "O", "T", "S", "Z", "J", "L"];
 
@@ -19,17 +28,85 @@ export const PIECE_INDEX: Record<PieceId, number> = {
   L: 7,
 };
 
-/** Guideline-ish CRT colors — canvas only, not UI chrome. */
+/** Saturated CRT colors for pieces falling from the top. */
 export const PIECE_COLORS = [
   "#00000000",
-  "#6ec8c8",
-  "#c8b86e",
-  "#9a90b8",
-  "#7eaf7a",
-  "#c47a72",
-  "#6e8eb8",
-  "#c4966e",
+  "#00e8e8",
+  "#ffc107",
+  "#d946ef",
+  "#22c55e",
+  "#f43f5e",
+  "#3b82f6",
+  "#f97316",
 ];
+
+/** Pastel shades for pieces traveling left → right. */
+export const PIECE_PASTEL = [
+  "#00000000",
+  "#d4f6f4",
+  "#fff0c2",
+  "#f0d9fb",
+  "#d8f3d4",
+  "#fbd6db",
+  "#d7e4fb",
+  "#ffe2cc",
+];
+
+export function cellValue(type: PieceId, axis: Axis) {
+  const i = PIECE_INDEX[type];
+  return axis === "right" ? i + 7 : i;
+}
+
+export function colorOf(cell: number, axis?: Axis) {
+  if (axis === "right" || cell > 7) {
+    const i = cell > 7 ? cell - 7 : cell;
+    return PIECE_PASTEL[i] ?? PIECE_PASTEL[1]!;
+  }
+  return PIECE_COLORS[cell] ?? PIECE_COLORS[1]!;
+}
+
+export function isDownLocked(cell: number) {
+  return cell > 0 && cell <= 7;
+}
+
+export function isRightLocked(cell: number) {
+  return cell > 7;
+}
+
+/** ↘  y − x = k */
+export function mainCells(k: number): Array<[number, number]> {
+  const cells: Array<[number, number]> = [];
+  for (let x = 0; x < SIZE; x += 1) {
+    const y = x + k;
+    if (y >= 0 && y < SIZE) cells.push([x, y]);
+  }
+  return cells;
+}
+
+/** ↙  x + y = s */
+export function antiCells(s: number): Array<[number, number]> {
+  const cells: Array<[number, number]> = [];
+  for (let x = 0; x < SIZE; x += 1) {
+    const y = s - x;
+    if (y >= 0 && y < SIZE) cells.push([x, y]);
+  }
+  return cells;
+}
+
+export function filledDiags(board: number[][]): DiagHit[] {
+  const hits: DiagHit[] = [];
+  for (let k = -(SIZE - 1); k <= SIZE - 1; k += 1) {
+    const cells = mainCells(k);
+    if (cells.length < MIN_DIAG) continue;
+    if (cells.every(([x, y]) => (board[y]?.[x] ?? 0) > 0)) hits.push({ kind: "main", key: k, cells });
+  }
+  for (let s = 0; s <= 2 * (SIZE - 1); s += 1) {
+    const cells = antiCells(s);
+    if (cells.length < MIN_DIAG) continue;
+    if (cells.every(([x, y]) => (board[y]?.[x] ?? 0) > 0)) hits.push({ kind: "anti", key: s, cells });
+  }
+  return hits;
+}
 
 /** SRS spawn orientations. Cells are [x, y] with y down. */
 export const SHAPES: Record<PieceId, number[][][]> = {

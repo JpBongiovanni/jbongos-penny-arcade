@@ -205,6 +205,30 @@ const DEFAULT_SFX: Record<string, Beep[]> = {
     { freq: 784, dur: 0.18, type: "square", gain: 0.08, delay: 0.26 },
   ],
   drop: [{ freq: 220, dur: 0.06, type: "square", gain: 0.05, slide: 90 }],
+  "fall-down": [
+    { freq: 196, dur: 0.07, type: "square", gain: 0.034, slide: 98 },
+    { freq: 110, dur: 0.05, type: "square", gain: 0.022, delay: 0.03 },
+  ],
+  "fall-right": [
+    { freq: 660, dur: 0.05, type: "sine", gain: 0.032, slide: 990 },
+    { freq: 880, dur: 0.06, type: "triangle", gain: 0.024, delay: 0.028 },
+  ],
+  "spawn-down": [
+    { freq: 164, dur: 0.08, type: "square", gain: 0.042 },
+    { freq: 123, dur: 0.09, type: "square", gain: 0.03, delay: 0.055 },
+  ],
+  "spawn-right": [
+    { freq: 494, dur: 0.06, type: "sine", gain: 0.042 },
+    { freq: 740, dur: 0.08, type: "triangle", gain: 0.034, delay: 0.05 },
+  ],
+  "drop-down": [
+    { freq: 150, dur: 0.09, type: "square", gain: 0.062, slide: 55 },
+    { freq: 80, dur: 0.07, type: "square", gain: 0.04, delay: 0.04 },
+  ],
+  "drop-right": [
+    { freq: 720, dur: 0.07, type: "sine", gain: 0.05, slide: 1240 },
+    { freq: 1080, dur: 0.08, type: "triangle", gain: 0.032, delay: 0.035 },
+  ],
   over: [
     { freq: 220, dur: 0.18, type: "sawtooth", gain: 0.06, slide: 90 },
     { freq: 110, dur: 0.28, type: "square", gain: 0.05, delay: 0.12 },

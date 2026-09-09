@@ -1,9 +1,8 @@
 import { Gamepad2 } from "lucide-react";
 import { AdService, type AdRenderModel } from "@/arcade/ads";
-import { APP } from "@/arcade/config";
 import { GAMES } from "@/arcade/registry";
 import { AdSlot } from "@/components/arcade/AdSlot";
-import { ArcadeAuth } from "@/components/arcade/ArcadeAuth";
+import { ArcadeBar } from "@/components/arcade/ArcadeBar";
 import { CabinetCard } from "@/components/arcade/CabinetCard";
 import { useArcadePlayer } from "@/components/arcade/PlayerProvider";
 import type { GameDef } from "@/arcade/types";
@@ -31,32 +30,19 @@ export function ArcadeFloor() {
 
   return (
     <div className="min-h-dvh">
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="font-display text-[11px] uppercase tracking-[0.32em] text-accent">{APP.owner}</p>
-              <h1 className="mt-2 font-display text-4xl uppercase leading-[0.9] tracking-[0.06em] text-foreground sm:text-6xl">
-                Penny
-                <br />
-                Arcade
-              </h1>
-            </div>
-            <ArcadeAuth />
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <p className="max-w-md text-sm leading-6 text-muted">
-              Local cabinets. Keyboard, touch, or a pad. Sign in to keep a username, favorite machines, and high scores.
-            </p>
-            <p className="flex items-center gap-2 text-sm text-muted">
-              <Gamepad2 className="size-4 text-accent" strokeWidth={1.75} />
-              <span>
-                Playing as <span className="text-foreground">{playingAs}</span>
-              </span>
-            </p>
-          </div>
+      <ArcadeBar>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <p className="max-w-md text-sm leading-6 text-muted">
+            Local cabinets. Keyboard, touch, or a pad. Sign in to keep a username, favorite machines, and high scores.
+          </p>
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <Gamepad2 className="size-4 text-accent" strokeWidth={1.75} />
+            <span>
+              Playing as <span className="text-foreground">{playingAs}</span>
+            </span>
+          </p>
         </div>
-      </header>
+      </ArcadeBar>
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
         {top.map((slot) => (

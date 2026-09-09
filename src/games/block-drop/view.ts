@@ -1,4 +1,4 @@
-import { PIECE_COLORS, PIECE_INDEX, SIZE, cellsOf, type PieceId } from "./pieces";
+import { MIN_DIAG, SIZE, antiCells, cellValue, cellsOf, colorOf, mainCells, type PieceId } from "./pieces";
 import type { BlockDropEngine } from "./engine";
 
 function shade(hex: string, amt: number) {
@@ -85,24 +85,25 @@ export class BlockDropView {
       }
     }
 
+    this.drawDiagGuides(ctx);
+
     ctx.strokeStyle = "rgba(196,92,74,0.55)";
     ctx.lineWidth = Math.max(1, cell * 0.08);
     ctx.strokeRect(ox + cell * 0.12, oy + cell * 0.12, cell * 0.76, cell * 0.76);
 
-    const rows = new Set(snap.clearingRows);
-    const cols = new Set(snap.clearingCols);
+    const flashing = new Set((snap.clearingCells ?? []).map(([x, y]) => `${x},${y}`));
     for (let y = 0; y < SIZE; y += 1) {
       for (let x = 0; x < SIZE; x += 1) {
         const v = snap.board[y]![x] ?? 0;
         if (!v) continue;
-        this.block(ctx, x, y, v, rows.has(y) || cols.has(x) ? 1 : 0);
+        this.block(ctx, x, y, v, flashing.has(`${x},${y}`) ? 1 : 0);
       }
     }
 
     if (snap.active) {
       const p = snap.active;
-      const colorIndex = PIECE_INDEX[p.type as PieceId];
-      const color = PIECE_COLORS[colorIndex] ?? "#8a8680";
+      const colorIndex = cellValue(p.type as PieceId, p.axis ?? "down");
+      const color = colorOf(colorIndex);
       if (snap.ghostX !== p.x || snap.ghostY !== p.y) {
         for (const [cx, cy] of cellsOf(p.type as PieceId, p.rot)) {
           this.ghost(ctx, snap.ghostX + cx, snap.ghostY + cy, color);
@@ -116,7 +117,7 @@ export class BlockDropView {
     for (const p of snap.particles) {
       const alpha = Math.max(0, p.life / p.max);
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = PIECE_COLORS[p.color] ?? "#ece8e1";
+      ctx.fillStyle = colorOf(p.color);
       const s = cell * 0.28;
       ctx.fillRect(ox + p.x * cell - s / 2, oy + p.y * cell - s / 2, s, s);
       ctx.globalAlpha = 1;
@@ -145,21 +146,54 @@ export class BlockDropView {
     ctx.restore();
   }
 
+  private drawDiagGuides(ctx: CanvasRenderingContext2D) {
+    const { cell, ox, oy } = this;
+    const stroke = (cells: Array<[number, number]>, color: string, strong: boolean) => {
+      if (cells.length < MIN_DIAG) return;
+      const a = cells[0]!;
+      const b = cells[cells.length - 1]!;
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = strong ? 0.22 : 0.06;
+      ctx.lineWidth = strong ? 1.5 : 1;
+      ctx.moveTo(ox + (a[0] + 0.5) * cell, oy + (a[1] + 0.5) * cell);
+      ctx.lineTo(ox + (b[0] + 0.5) * cell, oy + (b[1] + 0.5) * cell);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+    for (let k = -(SIZE - 1); k <= SIZE - 1; k += 1) {
+      const cells = mainCells(k);
+      stroke(cells, "rgb(58,167,255)", cells.length === SIZE);
+    }
+    for (let s = 0; s <= 2 * (SIZE - 1); s += 1) {
+      const cells = antiCells(s);
+      stroke(cells, "rgb(255,122,46)", cells.length === SIZE);
+    }
+  }
+
   private block(ctx: CanvasRenderingContext2D, x: number, y: number, colorIndex: number, flash: number) {
     const { cell, ox, oy } = this;
     const inset = Math.max(1, Math.floor(cell * 0.08));
     const px = ox + x * cell;
     const py = oy + y * cell;
-    let color = PIECE_COLORS[colorIndex] ?? "#8a8680";
+    const pastel = colorIndex > 7;
+    let color = colorOf(colorIndex);
     if (flash) color = "#ece8e1";
-    ctx.fillStyle = shade(color, -28);
+    ctx.fillStyle = pastel ? shade(color, 22) : shade(color, -40);
     ctx.fillRect(px, py, cell, cell);
     ctx.fillStyle = color;
     ctx.fillRect(px + inset, py + inset, cell - inset * 2, cell - inset * 2);
-    ctx.fillStyle = "rgba(255,255,255,0.18)";
-    ctx.fillRect(px + inset, py + inset, cell - inset * 2, Math.max(1, inset));
-    ctx.fillStyle = "rgba(0,0,0,0.22)";
-    ctx.fillRect(px + inset, py + cell - inset * 2, cell - inset * 2, Math.max(1, inset));
+    if (pastel) {
+      ctx.fillStyle = "rgba(255,255,255,0.42)";
+      ctx.fillRect(px + inset, py + inset, cell - inset * 2, Math.max(1, inset + 1));
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fillRect(px + inset, py + inset, Math.max(1, inset), cell - inset * 2);
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(px + inset, py + inset, cell - inset * 2, Math.max(1, inset));
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.fillRect(px + inset, py + cell - inset * 2, cell - inset * 2, Math.max(1, inset));
+    }
   }
 
   private ghost(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
