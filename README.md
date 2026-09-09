@@ -1,6 +1,63 @@
 # J Bongo's Penny Arcade
 
-Browser arcade. The floor is a cabinet grid. Click a live cabinet to play.
+A browser arcade. The home page is a floor of cabinet cards. Click a live cabinet to play in the browser. Keyboard, touch, and a USB/Bluetooth controller all work.
+
+This repo is private: [JpBongiovanni/jbongos-penny-arcade](https://github.com/JpBongiovanni/jbongos-penny-arcade).
+
+**What changed in each push** is in [CHANGELOG.md](CHANGELOG.md), in plain language.
+
+## Play
+
+1. Open the floor.
+2. Click **Block Drop**.
+3. Hit **Start**.
+
+Guest play works with no account. Sign in with X or Google to keep a username, favorite cabinets, and high scores across devices. The first X (or Grok) account to sign in owns the floor. There is no PIN. Google-only cannot claim owner.
+
+The banner shows **No controller** until a pad is plugged in and a button is pressed. Then it reads **Controller connected**.
+
+## Block Drop
+
+A 16×16 square well. Pieces take turns coming from the **top** (fall down, stick to the floor) and from the **left** (travel right, stick to the right wall). Top-entry pieces are saturated CRT colors. Left-entry pieces are pastel. Each direction has its own fall, spawn, and slam sound.
+
+### Controls
+
+| Action | Keys |
+| --- | --- |
+| Move (from the top) | ← → |
+| Move (from the left) | ↑ ↓ |
+| Slam | Space |
+| Rotate left | D |
+| Rotate right | F |
+| Hold | C or Shift |
+| Pause | Esc |
+
+A single tap moves **one** cell. Hold an arrow for a moment and the piece starts a slow slide. Arrows never drop.
+
+On a phone, use the on-screen pad.
+
+### How to clear
+
+Rows and columns do **not** clear.
+
+A **diagonal slash** clears when every cell on that line is filled, with no gaps, and the line is at least **8** cells long. Both ↘ (blue guides) and ↙ (orange guides) count. Short corner crumbs do not count. Color does not matter.
+
+After a slash:
+
+1. Top-entry (saturated) blocks fall **down**. Pastel blocks stay put and act as shelves.
+2. Left-entry (pastel) blocks slide **right**. Saturated blocks stay put and act as walls.
+3. That pair repeats until the stack is still. If new slashes complete, they clear again.
+
+You lose when a locked block sits in the marked **top-left corner**, or a new piece cannot enter.
+
+Modes: Marathon, Sprint 40, Zen. 7-bag randomizer, SRS kicks, lock delay, hold, next queue, ghost piece.
+
+## House rules
+
+- Ads are reserved slots on the floor. They show a labeled placeholder until monetization is turned on. Games never talk to an ad network.
+- Admin is owner-only. The owner can replace per-game images and sounds. Rule and code changes still go through this repo.
+- Guest scores stay on that browser. Signed-in scores go to the cabinet network.
+- Input is one action layer: keyboard, touch, and Gamepad API.
 
 ## Add a game
 
@@ -10,19 +67,9 @@ Browser arcade. The floor is a cabinet grid. Click a live cabinet to play.
 
 That is the whole install. Do not hardcode cabinets in the home page.
 
-## House rules
-
-- Ads live in `AdService` (`src/arcade/ads.ts`). Games never import a network snippet. Monetization is off; slots render labeled placeholders.
-- Sign in with X or Google. The first X account to sign in owns the floor. There is no PIN.
-- Players get a profile: username, favorite cabinets, and signed-in high scores.
-- Guest scores stay on this browser. Signed-in scores go to the cabinet network.
-- Admin is owner-only. Owner can replace per-game assets (IndexedDB). Rule changes still go through the builder.
-- Input is one action layer: keyboard, touch, and Gamepad API.
-
-## Block Drop
-
-Square 16×16 well. Pieces alternate from the top (fall, stick to the floor) and from the left (travel right, stick to the right wall). Top-entry pieces are saturated CRT colors; left-entry pieces are pastel. Each direction has its own fall, spawn, and slam sound.
-
-Arrows only shift — from the top ←→, from the left ↑↓. A tap moves one cell; hold after a short delay to auto-shift. Space slams toward the wall. D rotates left, F rotates right. C / Shift holds. Esc pauses.
-
-Clear a full diagonal (↘ or ↙, at least 8 cells, no gaps). After a clear, top-entry blocks fall down first, then left-entry blocks slide right. Lose when locked blocks occupy the marked top-left corner, or a new piece cannot enter. 7-bag, SRS kicks, lock delay, hold, next, ghost. Marathon / sprint 40 / zen.
+```
+src/arcade/         house: registry, ads, input, scores, auth helpers
+src/games/<id>/     one folder per cabinet
+src/components/arcade/
+src/routes/         /  /game/$id  /login  /profile
+```
