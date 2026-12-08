@@ -2,7 +2,7 @@
 
 A browser arcade. The home page is a floor of cabinet cards. Click a live cabinet to play in the browser. Keyboard, touch, and a USB/Bluetooth controller all work.
 
-This repo is private: [JpBongiovanni/jbongos-penny-arcade](https://github.com/JpBongiovanni/jbongos-penny-arcade).
+Source: [JpBongiovanni/jbongos-penny-arcade](https://github.com/JpBongiovanni/jbongos-penny-arcade).
 
 **What changed in each push** is in [CHANGELOG.md](CHANGELOG.md), in plain language.
 
